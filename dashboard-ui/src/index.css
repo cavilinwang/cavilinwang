@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: #04110c;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Emerald "aurora" behind everything (fixed, so glass has something to blur) */
+.aurora {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden;
+  background:
+    radial-gradient(60rem 40rem at 50% -10%, rgba(16, 185, 129, .28), transparent 60%),
+    radial-gradient(40rem 30rem at 100% 30%, rgba(20, 184, 166, .16), transparent 60%),
+    radial-gradient(36rem 28rem at 0% 80%, rgba(249, 115, 22, .08), transparent 60%),
+    #04110c;
+}
+.aurora::before, .aurora::after {
+  content: ''; position: absolute; border-radius: 9999px; filter: blur(70px); opacity: .55;
+}
+.aurora::before { width: 26rem; height: 26rem; left: -6rem; top: 18%; background: #059669; animation: drift 22s ease-in-out infinite alternate; }
+.aurora::after  { width: 22rem; height: 22rem; right: -5rem; bottom: 6%; background: #0d9488; animation: drift 28s ease-in-out infinite alternate-reverse; }
+@keyframes drift { to { transform: translate3d(4rem, -3rem, 0) scale(1.15); } }
+
+@layer components {
+/* Liquid glass card: translucent, blurred + saturated backdrop, specular rim, soft inner light */
+.glass-card {
+  position: relative;
+  background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(255,255,255,.04),
+    0 10px 40px -12px rgba(0,0,0,.6);
+}
+.glass-card::before { /* specular sheen */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 60% at 20% -10%, rgba(255,255,255,.16), transparent 55%);
+}
+.glass-pill {
+  background: rgba(255,255,255,.08);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22);
+}
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-card, .glass-pill { background: rgba(10, 32, 25, .92); }
+}
+
+.splash-glow { background: radial-gradient(circle at 50% 50%, rgba(16,185,129,.38), rgba(4,17,12,0) 55%), #030d09; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora::before, .aurora::after { animation: none; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
