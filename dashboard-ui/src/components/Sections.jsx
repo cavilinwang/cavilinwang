@@ -79,7 +79,7 @@ export function Services({ services }) {
       <SectionTitle icon={Server}><span id="svc">Services</span></SectionTitle>
       <Card className="p-4">
         {!entries ? <Empty>Service status not collected.</Empty> : (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-2">
             {entries.map(([name, st]) => (
               <li key={name} className="flex items-center gap-2 text-sm">
                 <Dot ok={st === 'active'} /><span className="truncate text-white/80">{name}</span>

@@ -30,6 +30,7 @@ body {
 .aurora::after  { width: 22rem; height: 22rem; right: -5rem; bottom: 6%; background: #0d9488; animation: drift 28s ease-in-out infinite alternate-reverse; }
 @keyframes drift { to { transform: translate3d(4rem, -3rem, 0) scale(1.15); } }
 
+@layer components {
 /* Liquid glass card: translucent, blurred + saturated backdrop, specular rim, soft inner light */
 .glass-card {
   position: relative;
@@ -53,6 +54,8 @@ body {
   border: 1px solid rgba(255,255,255,.14);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22);
 }
+}
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-card, .glass-pill { background: rgba(10, 32, 25, .92); }
 }
