@@ -1,5 +1,5 @@
 (function () {
-  var WHATSAPP = '2348084410493', EMAIL = 'usoroutibabasi@gmail.com';
+  var WHATSAPP = '2348084410493';
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
   var root = document.documentElement, motion = root.classList.contains('anim') && !!window.gsap && !!window.ScrollTrigger;
@@ -35,14 +35,15 @@
     function moveThumb(scroll) {
       var b = btns[current];
       thumb.style.width = b.offsetWidth + 'px';
-      thumb.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+      thumb.style.height = b.offsetHeight + 'px';
+      thumb.style.transform = 'translate(' + b.offsetLeft + 'px,' + b.offsetTop + 'px)';
       tabs.classList.add('ready');
       if (scroll) tabs.scrollTo({ left: b.offsetLeft - (tabs.clientWidth - b.offsetWidth) / 2, behavior: motion ? 'smooth' : 'auto' });
     }
     function text(s) {
       $('#v-name').textContent = s.dataset.name; $('#v-line').textContent = s.dataset.line;
       $('#v-type').textContent = s.dataset.type; $('#v-models').textContent = s.dataset.models;
-      $('#v-book').href = 'contact.html?vehicle=' + encodeURIComponent(s.dataset.name);
+      $('#v-book').href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Hello, I want to book the ' + s.dataset.name + '.');
       word.textContent = s.dataset.name;
     }
     function driveX(slide, from, to, dur, ease, delay) {
@@ -195,21 +196,33 @@
     box.addEventListener('click', function (e) { if (e.target === box || e.target.classList.contains('close')) box.close(); });
   }
 
-  /* ---------- booking forms ---------- */
+  /* ---------- booking forms: everything goes to WhatsApp ---------- */
   var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   $$('input[type=date]').forEach(function (i) { i.min = today; });
-  var form = $('#inquiry');
-  if (form) {
+  $$('form[data-wa]').forEach(function (form) {
     new URLSearchParams(location.search).forEach(function (v, k) { if (form.elements[k] && v) form.elements[k].value = v; });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var f = form.elements, msg = ['Hello, I want to book a car.', 'Name: ' + f.name.value, 'Phone: ' + f.phone.value, 'Trip: ' + f.service.value,
-        'Vehicle: ' + (f.vehicle.value || 'Help me choose'), 'Date: ' + f.date.value, 'Pickup: ' + f.pickup.value, f.message.value].filter(Boolean).join('\n');
-      var mail = e.submitter && e.submitter.value === 'mail';
-      var url = mail ? 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('Booking request') + '&body=' + encodeURIComponent(msg)
-        : 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msg);
-      $('.status', form).textContent = mail ? 'Your email app is opening. Press send there.' : 'WhatsApp is opening. Press send there.';
-      if (mail) location.href = url; else if (!window.open(url, '_blank')) location.href = url;
+      var msg = ['Hello, I want to book a car.'];
+      [['name', 'Name'], ['service', 'Trip'], ['vehicle', 'Vehicle'], ['date', 'Date'], ['pickup', 'Pickup'], ['message', 'Details']].forEach(function (f) {
+        var el = form.elements[f[0]];
+        if (el && el.value) msg.push(f[1] + ': ' + el.value);
+      });
+      var url = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msg.join('\n'));
+      var status = $('.status', form);
+      if (status) status.textContent = 'WhatsApp is opening. Press send there.';
+      if (!window.open(url, '_blank')) location.href = url;
     });
+  });
+
+  /* phone: the bottom button steps aside while another WhatsApp button is on screen */
+  var dock = $('.dock');
+  if (dock && 'IntersectionObserver' in window) {
+    var seen = new Set();
+    var watch = new IntersectionObserver(function (list) {
+      list.forEach(function (e) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); });
+      dock.classList.toggle('away', seen.size > 0);
+    }, { rootMargin: '-72px 0px 0px 0px' });
+    $$('main a[href^="https://wa.me"], main form .btn').forEach(function (b) { watch.observe(b); });
   }
 })();
