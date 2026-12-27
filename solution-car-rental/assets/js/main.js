@@ -1,66 +1,215 @@
 (function () {
-  "use strict";
-  // Add the WhatsApp number here (digits only, for example "234XXXXXXXXXX") to show the WhatsApp button.
-  var WHATSAPP = "";
-  var EMAIL = "usoroutibabasi@gmail.com";
-  var $ = function (s) { return document.querySelector(s); };
-  var all = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var WHATSAPP = '2348084410493', EMAIL = 'usoroutibabasi@gmail.com';
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var root = document.documentElement, motion = root.classList.contains('anim') && !!window.gsap && !!window.ScrollTrigger;
+  if (!motion) root.classList.remove('anim', 'first');
+  if (motion) gsap.registerPlugin(ScrollTrigger);
+  window.__ready = true;
 
-  function tabs(buttons, onPick) {
-    buttons.forEach(function (b) {
-      b.addEventListener("click", function () {
-        buttons.forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
-        onPick(b.dataset);
+  var menu = $('.menu'), nav = $('#nav');
+  menu.addEventListener('click', function () { menu.setAttribute('aria-expanded', nav.classList.toggle('open')); });
+
+  /* wheels turn by the distance the car has travelled: forward is leftward */
+  function roll(car, x) {
+    var wheels = $$('.whl', car);
+    if (!wheels.length) return;
+    var deg = x / (Math.PI * wheels[0].offsetWidth || 1) * 360;
+    gsap.set(wheels, { rotation: deg });
+  }
+  function rock(el) {
+    return gsap.timeline().to(el, { rotation: -1.3, duration: .16, ease: 'power2.out' })
+      .to(el, { rotation: .6, duration: .2, ease: 'sine.inOut' }).to(el, { rotation: 0, duration: .34, ease: 'sine.out' });
+  }
+  function flash(car) {
+    return gsap.timeline().to($('.lamp', car), { opacity: 1, duration: .08 }).to($('.lamp', car), { opacity: 0, duration: .12 })
+      .to($('.lamp', car), { opacity: 1, duration: .08 }).to($('.lamp', car), { opacity: 0, duration: .5 });
+  }
+
+  /* ---------- hero showroom ---------- */
+  var tabs = $('.tabs');
+  if (tabs) {
+    var btns = $$('button', tabs), slides = $$('.slide'), tilt = $('.tilt'), road = $('.showroom .road'), word = $('.word'),
+      thumb = $('.thumb'), current = 0, busy = null, timer = null, stopped = !motion, dash = 0;
+    var pause = $('.pause');
+    function moveThumb(scroll) {
+      var b = btns[current];
+      thumb.style.width = b.offsetWidth + 'px';
+      thumb.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+      tabs.classList.add('ready');
+      if (scroll) tabs.scrollTo({ left: b.offsetLeft - (tabs.clientWidth - b.offsetWidth) / 2, behavior: motion ? 'smooth' : 'auto' });
+    }
+    function text(s) {
+      $('#v-name').textContent = s.dataset.name; $('#v-line').textContent = s.dataset.line;
+      $('#v-type').textContent = s.dataset.type; $('#v-models').textContent = s.dataset.models;
+      $('#v-book').href = 'contact.html?vehicle=' + encodeURIComponent(s.dataset.name);
+      word.textContent = s.dataset.name;
+    }
+    function driveX(slide, from, to, dur, ease, delay) {
+      var car = $('.car', slide), p = { x: from };
+      return gsap.to(p, { x: to, duration: dur, ease: ease, delay: delay || 0,
+        onStart: function () { car.classList.add('moving'); },
+        onUpdate: function () { gsap.set(slide, { x: p.x }); roll(car, p.x); dash += (to - from) > 0 ? 3 : -3; road.style.setProperty('--dash', (p.x * .6 % 140) + 'px'); },
+        onComplete: function () { car.classList.remove('moving'); } });
+    }
+    function enter(slide, delay) {
+      var w = window.innerWidth;
+      slide.classList.add('on'); gsap.set(slide, { opacity: 1, x: w });
+      var tl = gsap.timeline({ delay: delay || 0 });
+      tl.add(driveX(slide, w, 0, 1.15, 'power3.out'))
+        .add(rock(tilt), '-=.35').add(flash($('.car', slide)), '-=.2');
+      return tl;
+    }
+    function show(i) {
+      if (i === current) return;
+      var out = slides[current], into = slides[i];
+      current = i;
+      btns.forEach(function (b, n) { b.setAttribute('aria-selected', n === i); });
+      moveThumb(true); text(into);
+      if (!motion) { out.classList.remove('on'); into.classList.add('on'); return; }
+      if (busy) busy.progress(1).kill();
+      slides.forEach(function (s) { if (s !== out) { s.classList.remove('on'); gsap.set(s, { x: 0 }); } });
+      busy = gsap.timeline();
+      busy.to(tilt, { rotation: 1.4, duration: .2, ease: 'power1.out' })
+        .add(driveX(out, 0, -window.innerWidth, .7, 'power3.in'), 0)
+        .to(tilt, { rotation: 0, duration: .2 }, .45)
+        .add(function () { out.classList.remove('on'); gsap.set(out, { x: 0 }); }, .7)
+        .add(enter(into), .55)
+        .fromTo(word, { xPercent: 30, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 1, ease: 'power3.out' }, .55)
+        .fromTo(['#v-name', '#v-line', '.info dd'], { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: .5, stagger: .05 }, .2);
+    }
+    function play() { clearInterval(timer); if (!stopped) timer = setInterval(function () { if (!document.hidden && window.scrollY < 400) show((current + 1) % slides.length); }, 6000); }
+    function stop() { stopped = true; clearInterval(timer); pause.setAttribute('aria-pressed', 'true'); pause.textContent = 'Play slideshow'; }
+    btns.forEach(function (b, i) { b.addEventListener('click', function () { stop(); show(i); }); });
+    pause.addEventListener('click', function () {
+      if (stopped) { stopped = false; pause.setAttribute('aria-pressed', 'false'); pause.textContent = 'Pause slideshow'; show((current + 1) % slides.length); play(); } else stop();
+    });
+    if (!motion) pause.hidden = true;
+    var startX = null, stage = $('.stage');
+    stage.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; }, { passive: true });
+    stage.addEventListener('touchend', function (e) {
+      var d = e.changedTouches[0].clientX - startX;
+      if (Math.abs(d) > 50) { stop(); show((current + (d < 0 ? 1 : slides.length - 1)) % slides.length); }
+    }, { passive: true });
+    window.addEventListener('resize', function () { moveThumb(); });
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { moveThumb(); });
+
+    if (motion) {
+      var intro = gsap.timeline();
+      if (root.classList.contains('first')) {
+        intro.to('.bar i', { scaleX: 1, duration: .7, ease: 'power2.inOut' })
+          .to('#loader', { yPercent: -100, duration: .6, ease: 'power4.inOut' })
+          .add(function () { root.classList.remove('first'); try { sessionStorage.setItem('seen', '1'); } catch (e) {} });
+      }
+      intro.to('.hero .ln>span', { y: 0, duration: .8, stagger: .12, ease: 'power4.out' }, '-=.25')
+        .to('.hero .fade', { opacity: 1, duration: .6 }, '<.2')
+        .add(function () { busy = enter(slides[0]); play(); }, '<')
+        .fromTo(word, { xPercent: 35, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 1.4, ease: 'power3.out' }, '<')
+        .fromTo('.info, .tabrow', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: .6, stagger: .1 }, '<.3');
+
+      /* scrolling down: the car drives away and the big name slides past */
+      var drive = $('.drive');
+      ScrollTrigger.create({ trigger: '.showroom', start: 'top 18%', end: 'bottom top', scrub: .6,
+        onUpdate: function (st) {
+          var x = -st.progress * window.innerWidth * .6;
+          gsap.set(drive, { x: x }); roll($('.car', slides[current]), x);
+          road.style.setProperty('--dash', (x % 140) + 'px');
+          gsap.set(word, { x: -x * .4 });
+        } });
+
+      /* pointer parallax, mouse only */
+      if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
+        var qx = gsap.quickTo('.stage', 'x', { duration: .8 }), qw = gsap.quickTo(word, 'y', { duration: .8 });
+        $('.hero').addEventListener('mousemove', function (e) { var d = e.clientX / window.innerWidth - .5; qx(d * -22); qw((e.clientY / window.innerHeight - .5) * 16); });
+      }
+    } else moveThumb();
+  }
+
+  /* ---------- convoy drives across with the scroll ---------- */
+  var line = $('.line');
+  if (line && motion) {
+    var cars = $$('.car', line), cr = $('.track .road');
+    ScrollTrigger.create({ trigger: '.track', start: 'top bottom', end: 'bottom top', scrub: .8, invalidateOnRefresh: true,
+      onUpdate: function (st) {
+        var far = line.scrollWidth - window.innerWidth + window.innerWidth * .5;
+        var x = window.innerWidth * .5 - st.progress * far;
+        gsap.set(line, { x: x }); cars.forEach(function (c) { roll(c, x); });
+        cr.style.setProperty('--dash', (x % 140) + 'px');
+      } });
+  }
+
+  /* ---------- how it works ---------- */
+  var steps = $('.steps');
+  if (steps && motion) {
+    var cardsS = $$('.step', steps);
+    ScrollTrigger.create({ trigger: steps, start: 'top 75%', end: 'bottom 55%', scrub: .5,
+      onUpdate: function (st) {
+        steps.style.setProperty('--p', st.progress);
+        cardsS.forEach(function (c, i) { c.classList.toggle('lit', st.progress >= i / 3 + .04); });
+      } });
+    steps.style.setProperty('--p', 0);
+  } else if (steps) $$('.step', steps).forEach(function (c) { c.classList.add('lit'); });
+
+  /* ---------- fleet cards: drive into the bay ---------- */
+  function park(card, delay) {
+    var car = $('.car', card), p = { x: car.parentNode.offsetWidth }, road = $('.road', card);
+    gsap.set(car, { x: p.x });
+    car.classList.add('moving');
+    gsap.to(p, { x: 0, duration: 1.1, delay: delay, ease: 'power3.out',
+      onUpdate: function () { gsap.set(car, { x: p.x }); roll(car, p.x); road.style.setProperty('--dash', (p.x % 80) + 'px'); },
+      onComplete: function () { car.classList.remove('moving'); rock(car); flash(car); } });
+  }
+  var vcards = $$('.vcard');
+  if (motion && vcards.length) {
+    vcards.forEach(function (c) { gsap.set($('.car', c), { x: c.offsetWidth * 1.2 }); });
+    ScrollTrigger.batch(vcards, { start: 'top 82%', once: true, onEnter: function (b) { b.forEach(function (c, i) { park(c, i * .14); }); } });
+    if (matchMedia('(hover:hover)').matches) vcards.forEach(function (c) {
+      c.addEventListener('mouseenter', function () {
+        gsap.to($$('.whl', c), { rotation: '-=360', duration: .8, ease: 'power2.inOut', overwrite: true });
+        rock($('.car', c));
       });
     });
   }
-  var img = $("#h-img"), timer;
-  tabs(all(".hero .tabs button"), function (d) {
-    clearTimeout(timer);
-    img.classList.add("swap");
-    timer = setTimeout(function () {
-      img.src = "assets/img/" + d.img; img.alt = d.name;
-      $("#h-name").textContent = d.name; $("#h-use").textContent = d.use;
-      img.classList.remove("swap");
-    }, 250);
-  });
-  tabs(all(".filters button"), function (d) {
-    all(".car").forEach(function (c) { c.hidden = d.f !== "all" && c.dataset.cat.split(" ").indexOf(d.f) < 0; });
+  $$('.filters button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      $$('.filters button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+      var shown = vcards.filter(function (c) { c.hidden = b.dataset.f !== 'all' && c.dataset.type !== b.dataset.f; return !c.hidden; });
+      if (motion) { shown.forEach(function (c, i) { gsap.fromTo(c, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: .45, delay: i * .06 }); park(c, i * .1); }); ScrollTrigger.refresh(); }
+    });
   });
 
-  var form = $("#inquiry"), f = form.elements;
-  var now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  var today = now.toISOString().slice(0, 10);
-  all('input[type="date"]').forEach(function (i) { i.min = today; });
-  all("form").forEach(function (fm) {
-    fm.elements.pickup.addEventListener("change", function () { fm.elements["return"].min = this.value || today; });
-  });
-  all("[data-vehicle]").forEach(function (a) {
-    a.addEventListener("click", function () { f.vehicle.value = a.dataset.vehicle; });
-  });
-  $("#quick").addEventListener("submit", function (e) {
-    e.preventDefault();
-    ["location", "pickup", "return"].forEach(function (n) { f[n].value = this.elements[n].value; }, this);
-    $("#contact").scrollIntoView();
-    f.name.focus({ preventScroll: true });
-  });
-
-  function message() {
-    var rows = [["Name", "name"], ["Phone", "phone"], ["Service", "service"], ["Vehicle", "vehicle"],
-      ["Pick-up location", "location"], ["Pick-up date", "pickup"], ["Return date", "return"], ["Notes", "notes"]];
-    return "Hello Solution Car Rental Services,\n\nPlease send me a quote.\n\n" +
-      rows.filter(function (r) { return f[r[1]].value.trim(); })
-        .map(function (r) { return r[0] + ": " + f[r[1]].value.trim(); }).join("\n");
+  /* ---------- page reveals and footer word ---------- */
+  if (motion) {
+    if (!tabs) { gsap.to('.phead .ln>span', { y: 0, duration: .8, stagger: .1, ease: 'power4.out' }); gsap.to('.phead .fade', { opacity: 1, delay: .3 }); }
+    ScrollTrigger.batch('.reveal', { start: 'top 88%', once: true,
+      onEnter: function (b) { gsap.fromTo(b, { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: .7, stagger: .1, ease: 'power3.out' }); } });
+    gsap.from('.bigword span', { yPercent: 100, stagger: .06, duration: .7, ease: 'power3.out', scrollTrigger: { trigger: '.bigword', start: 'top 98%' } });
   }
-  form.addEventListener("submit", function (e) {
-    e.preventDefault();
-    $("#status").textContent = "Opening your email app. If nothing happens, email " + EMAIL + ".";
-    location.href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent("Quote request: " + f.service.value) + "&body=" + encodeURIComponent(message());
-  });
-  if (WHATSAPP) {
-    $("#wa").hidden = false;
-    $("#wa").addEventListener("click", function () {
-      if (form.reportValidity()) window.open("https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(message()), "_blank", "noopener");
+
+  /* ---------- gallery ---------- */
+  var box = $('#box');
+  if (box) {
+    $$('.shot').forEach(function (s) { s.addEventListener('click', function () {
+      $('img', box).src = s.dataset.full; $('img', box).alt = $('img', s).alt; $('p', box).textContent = $('img', s).alt; box.showModal();
+    }); });
+    box.addEventListener('click', function (e) { if (e.target === box || e.target.classList.contains('close')) box.close(); });
+  }
+
+  /* ---------- booking forms ---------- */
+  var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  $$('input[type=date]').forEach(function (i) { i.min = today; });
+  var form = $('#inquiry');
+  if (form) {
+    new URLSearchParams(location.search).forEach(function (v, k) { if (form.elements[k] && v) form.elements[k].value = v; });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = form.elements, msg = ['Hello, I want to book a car.', 'Name: ' + f.name.value, 'Phone: ' + f.phone.value, 'Trip: ' + f.service.value,
+        'Vehicle: ' + (f.vehicle.value || 'Help me choose'), 'Date: ' + f.date.value, 'Pickup: ' + f.pickup.value, f.message.value].filter(Boolean).join('\n');
+      var mail = e.submitter && e.submitter.value === 'mail';
+      var url = mail ? 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('Booking request') + '&body=' + encodeURIComponent(msg)
+        : 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(msg);
+      $('.status', form).textContent = mail ? 'Your email app is opening. Press send there.' : 'WhatsApp is opening. Press send there.';
+      if (mail) location.href = url; else if (!window.open(url, '_blank')) location.href = url;
     });
   }
 })();
