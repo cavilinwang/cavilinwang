@@ -213,3 +213,12 @@ footer p{color:var(--mute);margin-bottom:6px}
 @media(max-width:700px){.thumb{display:none}.tabs:not(.ready) button[aria-selected=true],.tabs button[aria-selected=true]{background:var(--ink)}}
 @media(min-width:701px){.tabrow{flex-direction:column;align-items:stretch}.pause{align-self:flex-end}}
 .dock{transition:transform .25s}.dock.away{transform:translateY(100%);visibility:hidden}
+/* swipe and hazard lights */
+.stage{touch-action:pan-y;cursor:grab}.stage:active{cursor:grabbing}
+.car{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.car img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.haz{position:absolute;width:13%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none;background:radial-gradient(circle,#fff6cc 0 7%,#ffa200 16%,#ff8c0099 34%,transparent 68%)}
+.car.hazard .haz{animation:haz .8s steps(1) 4}
+@keyframes haz{0%{opacity:1}50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.car.hazard .haz{opacity:1}}
+.hint{text-align:center;font-size:14px;font-weight:700;color:var(--mute);padding:0 var(--pad) 6px}

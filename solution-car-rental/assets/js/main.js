@@ -26,6 +26,28 @@
       .to($('.lamp', car), { opacity: 1, duration: .08 }).to($('.lamp', car), { opacity: 0, duration: .5 });
   }
 
+  /* ---------- hazard lights: tap any car ---------- */
+  /* front x, front y, rear x, rear y, in % of each car picture */
+  var LAMPS = { lc250: [7.5, 45, 97, 40], lx570: [9.4, 42, 95.4, 39], gx: [7.3, 45, 95.2, 37], prado: [6, 43, 95.4, 36], hilux: [8, 44, 97, 45],
+    hiace: [6, 46, 97.5, 40], sedan: [9.4, 47, 95.4, 39], landcruiser: [8.3, 46, 95.6, 40], lx: [8.3, 40, 97, 35] };
+  $$('.car').forEach(function (car) {
+    var at = LAMPS[$('img', car).getAttribute('src').replace(/^.*\/|\.webp$/g, '')];
+    if (!at) return;
+    [0, 2].forEach(function (i) {
+      var lamp = document.createElement('b');
+      lamp.className = 'haz'; lamp.setAttribute('aria-hidden', 'true');
+      lamp.style.left = at[i] + '%'; lamp.style.top = at[i + 1] + '%';
+      car.appendChild(lamp);
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var car = e.target.closest && e.target.closest('.car');
+    if (!car) return;
+    car.classList.remove('hazard'); void car.offsetWidth; car.classList.add('hazard');
+    clearTimeout(car.hazardOff);
+    car.hazardOff = setTimeout(function () { car.classList.remove('hazard'); }, 3200);
+  });
+
   /* ---------- hero showroom ---------- */
   var tabs = $('.tabs');
   if (tabs) {
@@ -53,16 +75,18 @@
         onUpdate: function () { gsap.set(slide, { x: p.x }); roll(car, p.x); dash += (to - from) > 0 ? 3 : -3; road.style.setProperty('--dash', (p.x * .6 % 140) + 'px'); },
         onComplete: function () { car.classList.remove('moving'); } });
     }
-    function enter(slide, delay) {
-      var w = window.innerWidth;
+    function enter(slide, delay, dir) {
+      var w = window.innerWidth * (dir || 1);
       slide.classList.add('on'); gsap.set(slide, { opacity: 1, x: w });
       var tl = gsap.timeline({ delay: delay || 0 });
       tl.add(driveX(slide, w, 0, 1.15, 'power3.out'))
         .add(rock(tilt), '-=.35').add(flash($('.car', slide)), '-=.2');
       return tl;
     }
-    function show(i) {
+    /* dir 1 drives forward, dir -1 reverses back to the car before */
+    function show(i, dir) {
       if (i === current) return;
+      dir = dir || (i > current ? 1 : -1);
       var out = slides[current], into = slides[i];
       current = i;
       btns.forEach(function (b, n) { b.setAttribute('aria-selected', n === i); });
@@ -71,27 +95,47 @@
       if (busy) busy.progress(1).kill();
       slides.forEach(function (s) { if (s !== out) { s.classList.remove('on'); gsap.set(s, { x: 0 }); } });
       busy = gsap.timeline();
-      busy.to(tilt, { rotation: 1.4, duration: .2, ease: 'power1.out' })
-        .add(driveX(out, 0, -window.innerWidth, .7, 'power3.in'), 0)
+      busy.to(tilt, { rotation: 1.4 * dir, duration: .2, ease: 'power1.out' })
+        .add(driveX(out, 0, -window.innerWidth * dir, .7, 'power3.in'), 0)
         .to(tilt, { rotation: 0, duration: .2 }, .45)
         .add(function () { out.classList.remove('on'); gsap.set(out, { x: 0 }); }, .7)
-        .add(enter(into), .55)
-        .fromTo(word, { xPercent: 30, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 1, ease: 'power3.out' }, .55)
+        .add(enter(into, 0, dir), .55)
+        .fromTo(word, { xPercent: 30 * dir, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 1, ease: 'power3.out' }, .55)
         .fromTo(['#v-name', '#v-line', '.info dd'], { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: .5, stagger: .05 }, .2);
     }
-    function play() { clearInterval(timer); if (!stopped) timer = setInterval(function () { if (!document.hidden && window.scrollY < 400) show((current + 1) % slides.length); }, 6000); }
+    var stage = $('.stage'), grab = null;
+    function next(dir) { show((current + dir + slides.length) % slides.length, dir); }
+    /* slides by itself while the cars are on screen; touching it only restarts the wait */
+    function play() {
+      clearInterval(timer);
+      if (!stopped) timer = setInterval(function () {
+        var r = stage.getBoundingClientRect();
+        if (!document.hidden && !grab && r.bottom > 160 && r.top < window.innerHeight - 100) next(1);
+      }, 4500);
+    }
     function stop() { stopped = true; clearInterval(timer); pause.setAttribute('aria-pressed', 'true'); pause.textContent = 'Play slideshow'; }
-    btns.forEach(function (b, i) { b.addEventListener('click', function () { stop(); show(i); }); });
+    btns.forEach(function (b, i) { b.addEventListener('click', function () { show(i); play(); }); });
+    stage.addEventListener('click', play);
     pause.addEventListener('click', function () {
-      if (stopped) { stopped = false; pause.setAttribute('aria-pressed', 'false'); pause.textContent = 'Pause slideshow'; show((current + 1) % slides.length); play(); } else stop();
+      if (stopped) { stopped = false; pause.setAttribute('aria-pressed', 'false'); pause.textContent = 'Pause slideshow'; next(1); play(); } else stop();
     });
     if (!motion) pause.hidden = true;
-    var startX = null, stage = $('.stage');
-    stage.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; }, { passive: true });
-    stage.addEventListener('touchend', function (e) {
-      var d = e.changedTouches[0].clientX - startX;
-      if (Math.abs(d) > 50) { stop(); show((current + (d < 0 ? 1 : slides.length - 1)) % slides.length); }
-    }, { passive: true });
+    /* drag or swipe: the car follows the finger, left for the next one, right to go back */
+    function pull(x) { if (motion) { gsap.set(tilt, { x: x }); roll($('.car', slides[current]), x); } }
+    stage.addEventListener('pointerdown', function (e) { grab = { x: e.clientX, d: 0 }; });
+    window.addEventListener('pointermove', function (e) {
+      if (!grab) return;
+      grab.d = e.clientX - grab.x; pull(grab.d * .5);
+    });
+    function release(e) {
+      if (!grab) return;
+      var d = grab.d, p = { x: d * .5 };
+      grab = null;
+      if (motion) gsap.to(p, { x: 0, duration: .45, ease: 'power2.out', onUpdate: function () { pull(p.x); } });
+      if (e.type === 'pointerup' && Math.abs(d) > 45) { next(d < 0 ? 1 : -1); play(); }
+    }
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
     window.addEventListener('resize', function () { moveThumb(); });
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { moveThumb(); });
 
