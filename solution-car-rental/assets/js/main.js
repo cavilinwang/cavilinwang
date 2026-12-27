@@ -2,8 +2,8 @@
   var WHATSAPP = '2348084410493';
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
-  var root = document.documentElement, motion = root.classList.contains('anim') && !!window.gsap && !!window.ScrollTrigger;
-  if (!motion) root.classList.remove('anim', 'first');
+  var root = document.documentElement, motion = !matchMedia('(prefers-reduced-motion: reduce)').matches && !!window.gsap && !!window.ScrollTrigger;
+  if (motion) root.classList.add('anim'); else root.classList.remove('anim', 'first');
   if (motion) gsap.registerPlugin(ScrollTrigger);
   window.__ready = true;
 
@@ -140,15 +140,15 @@
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { moveThumb(); });
 
     if (motion) {
-      var intro = gsap.timeline();
-      if (root.classList.contains('first')) {
+      var intro = gsap.timeline(), first = root.classList.contains('first');
+      gsap.delayedCall(first ? 1.3 : .15, function () { if (current === 0 && !busy) busy = enter(slides[0]); play(); });
+      if (first) {
         intro.to('.bar i', { scaleX: 1, duration: .7, ease: 'power2.inOut' })
           .to('#loader', { yPercent: -100, duration: .6, ease: 'power4.inOut' })
           .add(function () { root.classList.remove('first'); try { sessionStorage.setItem('seen', '1'); } catch (e) {} });
       }
       intro.to('.hero .ln>span', { y: 0, duration: .8, stagger: .12, ease: 'power4.out' }, '-=.25')
         .to('.hero .fade', { opacity: 1, duration: .6 }, '<.2')
-        .add(function () { busy = enter(slides[0]); play(); }, '<')
         .fromTo(word, { xPercent: 35, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 1.4, ease: 'power3.out' }, '<')
         .fromTo('.info, .tabrow', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: .6, stagger: .1 }, '<.3');
 
